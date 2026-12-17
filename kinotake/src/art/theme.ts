@@ -1,5 +1,5 @@
 import type { Pair } from '../model'
-import { at, box, gradient, ink, line, oval, path, type Ctx } from './draw'
+import { at, gradient, ink, line, oval, path, type Ctx } from './draw'
 
 export type Mood = 'happy' | 'race' | 'dazed'
 export interface Team {
@@ -71,42 +71,31 @@ export const forest: Theme = {
   ],
 }
 
-export function cyclist(c: Ctx, team: Team, pedal: number, fallen: boolean) {
-  const { color } = team
-  const pump = Math.sin(pedal*2)*1.8
-  // Wheels, spinning spokes, hubs and a two-triangle bicycle frame.
-  for (const x of [-32,32]) {
-    oval(c,x,0,20,20,'#fff7e4a8',6)
-    at(c,x,0,1,() => {
-      for (let i=0;i<5;i++) {
-        line(c,0,-17,0,17,1.5,'#937260')
-        c.rotate(Math.PI/5)
-      }
-    },pedal)
-    oval(c,x,0,16.7,16.7,null,2.1,'#fffbdb')
+// Stick figure animation frames are baked once into sprites by the renderer.
+// Local origin is the contact point of the feet.
+export function infantry(c:Ctx,team:Team,pose:number) {
+  const throwPose=pose===4||pose===5
+  const fallen=pose===6
+  const step=fallen?5:throwPose?3:Math.sin(pose*Math.PI/2)*4.4
+  const bob=throwPose?0:Math.abs(step)*.3
+  const hip=-8-bob
+  path(c,`M${-3-step} -1L-1 ${hip}L${3+step} -1`,null,3.1)
+  line(c,-1,hip,1,-18-bob,4)
+  path(c,`M1 -14L-8 -14L-12 -18L-10 -13L-14 -11L-3 -10Z`,team.color,1.4)
+  const hand=pose===4?[-10,-24]:pose===5?[11,-17]:[6+step,-10]
+  line(c,0,-14,hand[0],hand[1],3)
+  line(c,0,-14,-5-step*.7,fallen?-20:-9,2.8)
+  at(c,1,-24-bob,.31,()=>team.head(c,fallen?'dazed':'race'),pose===4?-.28:.1)
+}
+
+export function ammo(c:Ctx,side:number) {
+  if(side===0) {
+    path(c,'M-2 0L-3 6Q0 8 3 6L2 0Z','#fff3b8',1.6)
+    path(c,'M-7 0C-6 -10 6 -10 7 0Q6 3 0 2Q-7 3 -7 0Z','#ff3b25',1.6)
+    oval(c,-2,-3,1.8,1.8,'white')
+    oval(c,3,-2,1,1,'white')
+  } else {
+    path(c,'M0 -9Q8 0 6 5Q0 8 -6 5Q-8 0 0 -9Z','#83e329',1.6)
+    path(c,'M-5 0L0 3L5 0M-3 -4L0 -2L3 -4',null,1.6,'#216736')
   }
-  const leg = (offset: number) => {
-    const px = -2+Math.cos(pedal+offset)*10, py = Math.sin(pedal+offset)*10 - 4
-    const knee = 4 + (px+py)*.48
-    path(c,`M-14 ${-35+pump} L${knee} ${py*.44-22} L${px} ${py}`,null,6)
-    line(c,px-3,py,px+6,py,6)
-  }
-  leg(Math.PI)
-  const frame = 'M-32 0L-14 -28L19 -29L-2 -3L-32 0M-2 -3L-19 -37M32 0L16 -41L25 -44'
-  path(c,frame,null,7.6)
-  path(c,frame,null,3.1,color)
-  for (const x of [-32,32]) oval(c,x,0,3,3,'#fff6ca',2)
-  line(c,-24,-36,-10,-36,5.5)
-  oval(c,-2,-4,6,6,'#ffeebb',3)
-  line(c,-2,-4,-2+Math.cos(pedal)*10,Math.sin(pedal)*10-4,3)
-  leg(0)
-  // A leaning stick figure grips the bars, with a fluttering team scarf.
-  path(c,`M-15 ${-36+pump} Q-11 -55 6 ${-61+pump} L14 -75`,null,9)
-  path(c,`M4 ${-58+pump}L11 -46L25 -44`,null,6)
-  oval(c,25,-44,4,4,'#ffefc0',3)
-  at(c,3,-60+pump,1,() => {
-    path(c,`M-4 -5 Q-22 ${Math.sin(pedal)*7} -36 -10 L-31 -2L-40 2 Q-22 9 -4 2Z`,color,3)
-    box(c,-9,-6,22,11,5,color,3)
-  })
-  at(c,10,-85+pump,.97,() => team.head(c,fallen?'dazed':'race'),fallen?-.3:.12)
 }

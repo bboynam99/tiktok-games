@@ -10,12 +10,21 @@
   <body>
     <canvas id="backdrop" aria-hidden="true"></canvas>
     <main aria-label="きのこ・たけのこ大合戦">
-      <canvas id="game" width="1080" height="1920" role="img" aria-label="自転車で対戦。撃破・突破で1点、60秒で得点の多い方が勝利。"></canvas>
+      <canvas id="game" width="1080" height="1920" role="img" aria-label="きのこ・たけのこを投げて敵本陣を攻撃。コメントで出撃。"></canvas>
       <output id="status" class="sr"></output>
+      <button id="demo" aria-label="デモ設定" aria-expanded="false" hidden></button>
+      <section id="settings" hidden aria-label="デモ設定">
+        <strong>デモ設定</strong>
+        <button id="close" aria-label="閉じる">×</button>
+        <button id="reset">通常の試合にリセット</button>
+        <span>兵力を維持して負荷を確認</span>
+        <div><button data-load="100">100体</button><button data-load="500">500体</button><button data-load="1000">1,000体</button></div>
+      </section>
       <button id="audio" aria-label="効果音をオン" aria-pressed="false"></button>
       <button id="pause" aria-label="一時停止"></button>
-      <button id="left"></button>
-      <button id="right"></button>
+      <button id="left" hidden></button>
+      <button id="right" hidden></button>
+      <button id="return" hidden aria-label="通常の試合に戻る"></button>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
