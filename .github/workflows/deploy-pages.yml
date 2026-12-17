@@ -1,0 +1,47 @@
+name: Deploy games to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kinotake/package-lock.json
+      - name: Test and build Kinotake
+        working-directory: kinotake
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Assemble site
+        run: |
+          mkdir site
+          cp -r kinotake/dist site/kinotake
+          echo '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TikTok LIVE ゲーム</title><a href="./kinotake/">きのこ・たけのこ大合戦</a></html>' > site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}kinotake/
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

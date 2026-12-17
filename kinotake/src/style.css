@@ -1,0 +1,58 @@
+@import '@fontsource/dela-gothic-one/japanese-400.css';
+@import '@fontsource/m-plus-rounded-1c/japanese-900.css';
+@import '@fontsource/m-plus-rounded-1c/latin-900.css';
+@import '@fontsource/lilita-one/latin-400.css';
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background-color: #fff1c9;
+  background-image: radial-gradient(#ecb25347 1.4px, transparent 1.8px);
+  background-size: 17px 17px;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+canvas { display: block; width: 100%; height: 100%; }
+#backdrop { position: fixed; inset: 0; pointer-events: none; }
+main {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  width: min(100vw - 34px, (100vh - 56px) * 9 / 16);
+  width: min(100vw - 34px, (100dvh - 56px) * 9 / 16);
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 0 0 5px #342329, 0 8px 0 5px #342329, 0 17px 0 5px #b4843833;
+}
+button {
+  position: absolute;
+  background: transparent;
+  border: none;
+  border-radius: 22px;
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+}
+button:focus-visible { outline: 3px dashed #382629; outline-offset: 2px; }
+button:active { background: #ffffff25; }
+#audio, #pause { top: 1%; width: 9.2%; height: 5.2%; }
+#audio { left: 79.3%; }
+#pause { left: 88.9%; }
+#left, #right { top: 84.6%; width: 44%; height: 9.7%; }
+#left { left: 4.8%; }
+#right { right: 4.8%; }
+main.paused #pause { inset: 0; width: 100%; height: 100%; z-index: 2; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 610px), (max-height: 550px), (aspect-ratio: 9/16) {
+  main {
+    width: min(100vw, 100vh * 9 / 16);
+    width: min(100vw, 100dvh * 9 / 16);
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
