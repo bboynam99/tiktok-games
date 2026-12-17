@@ -1,5 +1,5 @@
-import { at, box, gradient, ink, line, oval, path, star, style, type Ctx } from './draw'
-import { cyclist, type Theme } from './theme'
+import { at, box, gradient, ink, line, oval, paper, path, star, style, type Ctx } from './draw'
+import { infantry, type Theme } from './theme'
 import { SIDES } from '../model'
 
 function cloud(c: Ctx, x: number, y: number, scale: number) {
@@ -75,67 +75,93 @@ function hills(c: Ctx) {
   }
 }
 
-// Painted once at device resolution and cached behind the moving riders.
-export function landscape(c: Ctx) {
+export function landscape(c:Ctx) {
   style(c)
-  box(c,0,0,540,960,0,gradient(c,0,480,'#59d5fb','#97e7fc','#fffbc2'))
-  for (let i=0;i<22;i++) {
-    at(c,270,413,1,()=>path(c,'M0 0L-36 -580H40Z','#fffcd337'),i*2*Math.PI/22)
+  box(c,0,0,540,960,0,gradient(c,0,365,'#59d5fb','#a8efff','#fffabd'))
+  for(let i=0;i<26;i++) at(c,270,305,1,()=>path(c,'M0 0L-28 -450H28Z','#fffcd33f'),i*2*Math.PI/26)
+  cloud(c,6,139,1.18)
+  cloud(c,527,135,1.22)
+  cloud(c,273,209,.8)
+  at(c,0,0,1,()=>{
+    c.translate(0,1)
+    c.scale(1,.51)
+    hills(c)
+  })
+  path(c,'M-10 302Q270 260 550 302V703H-10Z','#66c647',3,'#369554')
+  path(c,'M-15 315Q270 271 555 315V665H-15Z','#bce757',4,'#edfa76')
+  const soil='M-12 347Q45 320 97 310Q270 270 450 310Q495 313 552 343V589Q488 639 450 636Q270 681 90 636Q32 624 -12 599Z'
+  path(c,soil,gradient(c,284,652,'#ffdf83','#fff0a7','#ffda7c'),7,'#efa54b')
+  path(c,soil,null,3,'#fff8b4')
+  for(let i=0;i<230;i++){
+    const x=i*127.13%540, y=320+(i*67.7%301)
+    oval(c,x,y,1+i%5,1+i%2,i%3===0?'#fff6c4':'#d98c3433')
   }
-  cloud(c,-5,148,1.4)
-  cloud(c,531,183,1.65)
-  cloud(c,78,219,.54)
-  cloud(c,89,406,1.29)
-  cloud(c,494,390,1.4)
-  cloud(c,365,424,.55)
-  for (const [x,y,r] of [[120,61,6],[431,54,5],[25,206,10],[518,222,7],[136,370,8],[416,362,6]]) {
-    star(c,x,y,r,'#fffdeb',0)
-  }
-  hills(c)
-  path(c,'M-10 559Q218 567 550 558V650H-10Z','#a7df39')
-  path(c,'M-10 561Q262 574 550 560V580Q263 595 -10 576Z','#d1ec50')
-  for (let i=0;i<30;i++) {
-    const x=(i*97)%550
-    grass(c,x,564+i%4*5,.35+i%3*.16,i%2?'#73bc34':'#579d32')
-    if (i%3===0) flower(c,x,546+i%5*3,.6+i%4*.16)
-  }
-  // Sunlit dirt course with a painted half-way line.
-  const road = 'M-5 584Q242 575 546 584V765H-5Z'
-  path(c,road,gradient(c,578,754,'#ffc066','#ffdf95','#ffc165'),4,'#ce8538')
-  path(c,'M-4 592Q260 583 546 592',null,6,'#ffedaf')
-  for (let i=0;i<106;i++) {
-    const x=i*127.13%540, y=596+(i*67.7%153)
-    oval(c,x,y,2+i%6,1.2+i%2,i%3===0?'#fff1b4':'#e899475f')
-    if (i%6===0) line(c,x-5,y+7,x-3,y+7,3,'#e19041a1')
-  }
-  for (let y=588;y<745;y+=33) {
-    box(c,265,y,10,20,2,'#fff6ce')
-  }
-  path(c,'M-8 722Q229 708 550 721L550 960H-8Z','#8aca34',4,'#a87726')
-  path(c,'M-8 730Q229 716 550 729',null,9,'#e0f452')
-  for (let i=0;i<26;i++) {
-    const x=i*23-10
-    grass(c,x,731+i%4*3,.65+i%5*.19,i%2?'#6cb126':'#afd633')
-    if (i%4===0) flower(c,x,718+i%3*5,.83)
-  }
-}
-
-export function flags(c: Ctx, theme: Theme, t: number) {
-  for (const s of SIDES) {
-    at(c,s ? 516:24,530,.94,() => {
-      if (s) c.scale(-1,1)
-      c.rotate(-.045)
-      line(c,0,-125,0,0,8,'#76472e')
-      line(c,0,-125,0,0,3,'#ffcf78')
-      oval(c,0,-128,7,7,'#ffd646',3,'#75412e')
-      const h = Math.sin(t*.004 + s)*6
-      const fabric = `M3 -118C34 -132 56 ${-97+h} 86 ${-114+h}L72 ${-87+h}L86 ${-60+h}C53 ${-44+h} 31 -80 3 -63Z`
-      path(c,fabric,theme.teams[s].color,3,'#613627')
-      path(c,'M7 -113Q26 -118 46 -106',null,3,'#ffffff80')
-      at(c,35,-89+h*.38,.41,()=>theme.teams[s].head(c,'happy'),.16)
+  for(const d of [-1,1]) {
+    at(c,270,469,1,()=>{
+      c.scale(d,1)
+      path(c,'M270 -84H216C116 -83 113 92 219 91H275',null,4,'#fff9d480')
+      for(let i=0;i<3;i++) {
+        at(c,113+i*25,0,1,()=>path(c,'M13 -21L-3 0L13 21',null,9,'#fff8c3'))
+      }
+      for(let i=0;i<9;i++){
+        const x=30+i*32
+        grass(c,x,-179+x*x*.00043,.52,'#599d35')
+        if(i%2) flower(c,x+12,-187+x*x*.00043,.61)
+        grass(c,x,193-x*x*.00055,.78,'#62a728')
+        if(i%2) flower(c,x-10,185-x*x*.00053,.76)
+      }
+      for(let i=0;i<6;i++) {
+        bush(c,285-i*31,210,.65-i*.058)
+        bush(c,275-i*22,-139-i*5,.71-i*.085)
+      }
     })
   }
 }
+
+// Team strongholds are rendered into cached transparent canvases.
+export function fortress(c:Ctx, side:0|1, theme:Theme) {
+  const team=theme.teams[side]
+  oval(c,0,2,46,14,'#7f472d57')
+  for(const d of [-1,1]) {
+    at(c,d*29,-3,1,()=>{
+      box(c,-12,-42,24,45,3,'#bb7b4b',3)
+      for(let i=0;i<3;i++) box(c,-13+i*10,-49,7,11,1,'#f4c986',2)
+      line(c,-9,-32,10,-32,3,'#f3b268')
+      box(c,-2,-23,5,10,2,ink)
+    })
+  }
+  box(c,-27,-65,54,74,7,'#ffdf9b',3.6)
+  for(let i=0;i<4;i++) {
+    line(c,-22,-42+i*11,22,-42+i*11,2,'#d89c5a')
+    line(c,-18+i%2*8,-42+i*11,-18+i%2*8,-33+i*11,2,'#d89c5a')
+  }
+  path(c,'M-16 8V-10C-16 -34 16 -34 16 -10V8Z','#773c28',3)
+  for(const x of [-9,-3,3,9]) line(c,x,-15,x,5,2,'#a75d37')
+  box(c,-13,-8,26,4,2,'#ffb626',1.7)
+  if(side===0) {
+    path(c,'M-38 -52Q-37 -91 0 -93Q36 -91 38 -52Q34 -43 0 -49Q-35 -43 -38 -52Z',gradient(c,-87,-46,team.bright,team.color,team.dark),4)
+    for(const [x,y,r] of [[-19,-72,6],[4,-80,7],[23,-65,5],[-4,-59,4]]) oval(c,x,y,r,r*.9,paper)
+  } else {
+    path(c,'M-36 -49Q-24 -85 0 -101Q24 -85 36 -49L0 -43Z',team.color,4)
+    path(c,'M-23 -76Q-7 -76 0 -69Q8 -77 23 -76L34 -60Q14 -62 0 -54Q-14 -62 -34 -60Z',team.bright,3)
+    path(c,'M-31 -60Q-12 -62 0 -54Q12 -62 31 -60L39 -46Q14 -50 0 -41Q-14 -50 -39 -46Z',team.dark,3)
+    line(c,-10,-84,0,-93,3,'#c3ff7b')
+  }
+  oval(c,0,-38,14,14,'#ffd136',3)
+  star(c,0,-38,10,'#fffcd6',1.7,0,5)
+}
+
+export function pennant(c:Ctx, side:0|1, theme:Theme, time:number) {
+  at(c,side?498:42,FIELD_Y-87,1,()=>{
+    if(side)c.scale(-1,1)
+    line(c,0,0,0,-61,5)
+    oval(c,0,-61,4,4,'#ffdc35',2)
+    const wave=Math.sin(time*5+side)*4
+    path(c,`M2 -55C20 -66 35 ${wave-42} 58 ${wave-53}L50 ${wave-37}L58 ${wave-20}C32 ${wave-10} 19 -32 2 -21Z`,theme.teams[side].color,2.6)
+    at(c,23,-38+wave*.4,.31,()=>theme.teams[side].head(c,'happy'),.12)
+  })
+}
+const FIELD_Y=475
 
 // A second, monochrome illustration fills wide screens outside the 9:16 frame.
 export function backdrop(canvas: HTMLCanvasElement, theme: Theme) {
@@ -180,7 +206,8 @@ export function backdrop(canvas: HTMLCanvasElement, theme: Theme) {
           style(ctx)
           ctx.translate(265,436)
           ctx.scale(3,3)
-          cyclist(ctx,theme.teams[side],side?2.8:.55,false)
+          at(ctx,-6,-6,3.62,()=>infantry(ctx,theme.teams[side],5))
+          at(ctx,50,-120,.36,()=>theme.teams[side].head(ctx,'happy'),.52)
           for (let j=0;j<4;j++) line(ctx,-85+j*5,-23-j*13,-60+j*6,-23-j*13,2,ink)
           const pixels = ctx.getImageData(0,0,480,540)
           const rgba = pixels.data

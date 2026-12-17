@@ -43,9 +43,10 @@ button:active { background: #ffffff25; }
 #audio, #pause { top: 1%; width: 9.2%; height: 5.2%; }
 #audio { left: 79.3%; }
 #pause { left: 88.9%; }
-#left, #right { top: 84.6%; width: 44%; height: 9.7%; }
+#left, #right { top: 73.9%; width: 44%; height: 7.6%; }
 #left { left: 4.8%; }
 #right { right: 4.8%; }
+#return { left: 7%; top: 74.5%; width: 86%; height: 6.5%; }
 main.paused #pause { inset: 0; width: 100%; height: 100%; z-index: 2; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 610px), (max-height: 550px), (aspect-ratio: 9/16) {
@@ -56,3 +57,29 @@ main.paused #pause { inset: 0; width: 100%; height: 100%; z-index: 2; }
     box-shadow: none;
   }
 }
+#demo { left: 2%; top: 1%; width: 25%; height: 5%; }
+main { container-type: inline-size; }
+#settings {
+  z-index: 5;
+  position: absolute;
+  width: 82%; top: 7%; left: 9%; padding: 5%;
+  border: .8cqw solid #342329; border-radius: 5cqw;
+  color: #342329; background: #fff9e7;
+  box-shadow: 0 1cqw #342329, 0 0 0 160vh #34232960;
+  text-align: center; font: 900 4.5cqw "M PLUS Rounded 1c",sans-serif;
+}
+#settings strong { font: 5.6cqw "Dela Gothic One",sans-serif; }
+#settings button {
+  position: static; padding: 2.1cqw 0; width: 31%; color: #342329;
+  background: #ffdb40; border: .65cqw solid; border-radius: 2cqw;
+  box-shadow: 0 .6cqw #342329; font: inherit;
+}
+#settings div { display: flex; justify-content: space-between; margin-top: 2.2cqw; }
+#settings #close { position: absolute; right: 3cqw; top: 3cqw; width: 9cqw; padding: 0; background: white; }
+#settings #reset { width: 100%; background: #ff7050; margin: 4cqw auto; }
+#settings button:hover { filter: brightness(1.1); }
+#settings button:active { transform: translateY(.6cqw); box-shadow: none; }
+main.live #audio { left: 72%; top: 4%; }
+main.live #pause { left: 80.5%; top: 4%; }
+main.live.paused #pause { inset: 0; }
+main.menu #pause { pointer-events: none; }

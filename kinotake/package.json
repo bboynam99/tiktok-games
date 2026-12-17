@@ -8,16 +8,16 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "tsx --test tests/*.test.ts",
+    "test:soak": "node --expose-gc --import tsx tests/soak.mjs",
+    "test:load": "npm run build && node tests/benchmark.mjs",
     "test:browser": "npm run build && node tests/browser.mjs"
   },
   "dependencies": {
     "@fontsource/dela-gothic-one": "^5.3.1",
     "@fontsource/lilita-one": "^5.3.1",
-    "@fontsource/m-plus-rounded-1c": "^5.3.1",
-    "matter-js": "^0.20.0"
+    "@fontsource/m-plus-rounded-1c": "^5.3.1"
   },
   "devDependencies": {
-    "@types/matter-js": "^0.20.2",
     "@types/node": "^22.20.8",
     "@types/ws": "^8.18.2",
     "playwright": "^1.66.0",

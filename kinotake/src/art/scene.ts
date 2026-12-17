@@ -1,154 +1,249 @@
-import { Battle, type Hit, type Rider } from '../battle'
-import { direction, RESULT_MS, SIDES, type Connection, type Pair } from '../model'
-import { at, box, ink, label, line, numbers, oval, paper, path, rounded, star, style, type Ctx } from './draw'
-import { decor, overlay, scores, teamButton, toolbar } from './hud'
-import { flags, landscape } from './landscape'
-import { cyclist, type Theme } from './theme'
-
-const laneY = [607,689]
-const scales = [.81,1.06]
+import { FIELD, type Battle, type Soldier } from '../battle'
+import { stream } from '../config'
+import type { Game } from '../game'
+import { direction, SIDES, type Connection, type Pair, type Side } from '../model'
+import { at, box, display, ink, label, line, oval, paper, path, star, style, type Ctx } from './draw'
+import { cards, leaderboard, livePrompt, logo, overlay, prompt, teamButton, toolbar } from './hud'
+import { fortress, landscape, pennant } from './landscape'
+import { ammo, infantry, type Theme } from './theme'
 
 export interface View {
   connection: Connection
   audio: boolean
   paused: boolean
   pressed: Pair<number>
-}
-interface NamePlate { x: number; y: number; width: number; r: Rider; name: string }
-
-function trail(c: Ctx, t: number, color: string) {
-  for (let i=0;i<3;i++) {
-    const progress = (t/400+i/3)%1
-    const x = -44-progress*46
-    const r = 3+progress*6
-    const y = 16-progress*progress*23
-    c.save()
-    c.globalAlpha *= 1-progress
-    oval(c,x,y,r,r,'#fff7dc',2,'#bc8754')
-    c.restore()
-    const offset = Math.sin(7*t/1000+i*3)*6
-    line(c,-53+offset,-10-i*15,-76+offset-i*6,-10-i*15,3.6,i===1?color:paper)
-  }
+  fps: number
 }
 
-function hitEffect(c: Ctx, hit: Hit, theme: Theme, time: number) {
-  const p = (time-hit.time)/970
-  const y = laneY[hit.lane]-74
-  const x = Math.max(42,Math.min(498,hit.x))
-  const team = theme.teams[hit.side]
-  const scale = 1+Math.sin(Math.min(1,p*4)*Math.PI)*.3
-  at(c,x,y,scale,()=>{
-    c.globalAlpha = Math.min(1,(1-p)*4)
-    if (p<.35) {
-      const s = 1-p/.35
-      star(c,0,0,84*s,'#ff7b1e',4,-.5+p,11)
-      star(c,0,0,65*s,'#ffe926',2,p,10)
-      star(c,0,0,44*s,'#fffff1',0,.7+p,9)
-    }
-    for(let i=0;i<9;i++) {
-      const r = 25+Math.sqrt(p)*(72+i%4*24)
-      const dx = Math.cos(i*2.4)*r, dy = Math.sin(i*2.4)*r*.63 + p*p*70
-      if(i%2) star(c,dx,dy,(1-p)*15,'#ffed35',2.4,p*5,5)
-      else at(c,dx,dy,1-p,()=>box(c,-5,-7,10,14,2,i%3?team.color:paper,2),i+p*4)
-    }
-    at(c,0,-15-125*Math.sqrt(p),1,()=>{
-      label(c,'+1',0,0,46,ink,11,ink,numbers)
-      label(c,'+1',0,-3,46,team.color,6,paper,numbers)
-    },-.12)
+function surface(w:number,h:number,paint:(c:Ctx)=>void,res=2) {
+  const el=document.createElement('canvas')
+  el.width=w*res
+  el.height=h*res
+  const c=el.getContext('2d')!
+  c.scale(res,res)
+  style(c)
+  paint(c)
+  return el
+}
+
+function sprite(theme:Theme,s:Side,pose:number) {
+  return surface(32,44,c=>{
+    c.translate(16,40)
+    c.scale(direction(s),1)
+    if(pose!==6) oval(c,0,0,7.8,2.5,'#80461d55')
+    infantry(c,theme.teams[s],pose)
   })
 }
 
-export class Scene {
-  private background = document.createElement('canvas')
-  private c: Ctx
+function front(c:Ctx,b:Battle) {
+  const curve=new Path2D()
+  curve.moveTo(b.front[0],292)
+  for(let i=0;i<8;i++) {
+    const x=b.front[i], next=b.front[Math.min(7,i+1)]
+    curve.quadraticCurveTo(x,314+i*44,(x+next)/2,336+i*44)
+  }
+  c.save()
+  c.strokeStyle='#fffefaaf'
+  c.lineWidth=4
+  c.setLineDash([10,9])
+  c.stroke(curve)
+  c.restore()
+}
 
-  constructor(canvas: HTMLCanvasElement, private theme: Theme, demo: boolean) {
-    this.c = canvas.getContext('2d', {alpha:false})!
+class Avatars {
+  private images=new Map<string,HTMLImageElement>()
+  get=(url:string)=>{
+    if(!stream.avatars || !/^https:\/\/[\w.-]+\.(tiktokcdn(-us)?\.com|tiktokv\.com)\//i.test(url)) return
+    let image=this.images.get(url)
+    if(!image) {
+      if(this.images.size>=24) this.images.delete(this.images.keys().next().value!)
+      image=new Image()
+      image.referrerPolicy='no-referrer'
+      image.crossOrigin='anonymous'
+      image.src=url
+      this.images.set(url,image)
+    }
+    if(image.complete && image.naturalWidth) return image
+  }
+}
+
+export class Scene {
+  private c:Ctx
+  private bg:HTMLCanvasElement
+  private broadcast?:HTMLCanvasElement
+  private avatars=new Avatars()
+  private sprites:HTMLCanvasElement[][]
+  private houses:HTMLCanvasElement[]
+  private seeds:HTMLCanvasElement[][]
+  private sorted:Soldier[]=[]
+  private rank?:HTMLCanvasElement
+  private nextRank=0
+  private prevResult=false
+
+  constructor(canvas:HTMLCanvasElement,private theme:Theme,live:boolean) {
+    this.c=canvas.getContext('2d',{alpha:false})!
     this.c.scale(2,2)
     style(this.c)
-    this.background.width = canvas.width
-    this.background.height = canvas.height
-    const c = this.background.getContext('2d')!
-    c.scale(2,2)
-    landscape(c)
-    decor(c,theme,demo)
-  }
-
-  private rider(r: Rider, t: number) {
-    const c = this.c, { x, y } = r.body.position
-    const scale = scales[r.lane]
-    const team = this.theme.teams[r.side]
-    const fallen = r.knockedAt !== undefined
-    const age = t - (r.knockedAt ?? t)
-    c.save()
-    c.globalAlpha = Math.max(0,Math.min(1,(1650-age)/400))
-    const radius = Math.max(12,57 + (y+21)*.16)*scale
-    oval(c,x,laneY[r.lane]+1,radius,7*scale,'#8e441e44')
-    at(c,x,laneY[r.lane]+y*scale,scale,()=>{
-      c.scale(direction(r.side),1)
-      if(!fallen) trail(c,t,team.color)
-      cyclist(c,team,r.pedal,fallen)
-    },r.body.angle)
-    c.restore()
-  }
-
-  private names(riders: Rider[]) {
-    const c = this.c
-    const plates: NamePlate[] = []
-    c.font = '900 17px '+rounded
-    for(const r of riders) {
-      const { x, y } = r.body.position
-      if (x < -5 || x > 545) continue
-      const chars = Array.from(r.name)
-      let name = r.name
-      while (c.measureText(name).width > 103 && chars.length > 1) {
-        chars.pop()
-        name = chars.join('')+'…'
+    this.bg=surface(540,960,c=>{
+      landscape(c)
+      if(live) {
+        c.save()
+        c.beginPath()
+        c.rect(0,338,540,622)
+        c.clip()
+        c.translate(0,100)
+        landscape(c)
+        prompt(c,false)
+        c.restore()
+        box(c,0,768,540,192,0,paper)
+        livePrompt(c,theme)
+      } else {
+        prompt(c,false)
+        for(const s of SIDES)teamButton(c,theme,s,false)
       }
-      const width = c.measureText(name).width+26
-      const angle = r.body.angle
-      const sx = Math.sin(angle), cy = Math.cos(angle)
-      const headX = 10*direction(r.side)*cy+85*sx
-      const headY = 10*direction(r.side)*sx-85*cy
-      const dx = headY < -20 ? headX*scales[r.lane] : 0
-      const px = Math.max(width/2+4,Math.min(536-width/2,x+dx))
-      const top = Math.min(headY-46,-22-32*Math.abs(sx))
-      let py = Math.max(398,laneY[r.lane]+(y+top)*scales[r.lane]-24)
-      const overlaps = () => plates.some(p=>Math.abs(p.x-px)<(p.width+width)/2+4 && Math.abs(p.y-py)<31)
-      while (overlaps() && py>429) py -= 32
-      if (overlaps()) continue
-      plates.push({x:px,y:py,width,r,name})
+      logo(c,theme)
+    })
+    if(live)this.broadcast=surface(540,960,c=>{
+      box(c,0,0,540,960,0,'#ffedba')
+      for(let x=0;x<545;x+=14)for(let y=0;y<965;y+=14)oval(c,x,y,1.6,1.6,'#f0c471')
+      box(c,6,29,486,864,4,ink)
+    })
+    this.houses=SIDES.map(s=>surface(100,147,c=>at(c,50,125,1,()=>fortress(c,s,theme))))
+    this.sprites=SIDES.map(s=>Array.from({length:7},(_,i)=>sprite(theme,s,i)))
+    this.seeds=SIDES.map(s=>Array.from({length:12},(_,i)=>surface(24,24,c=>{
+      at(c,12,12,1,()=>{
+        oval(c,0,0,9,9,'#fffce1de')
+        ammo(c,s)
+      },Math.PI*i/6)
+    })))
+  }
+
+  private army(b:Battle) {
+    const c=this.c
+    const units=b.troops.active
+    const scale=Math.min(.98,Math.max(.37,8.9/Math.sqrt(units.length+1)))
+    this.sorted.length=units.length
+    for(let i=0;i<units.length;i++)this.sorted[i]=units[i]
+    this.sorted.sort((a,z)=>a.y-z.y)
+    for(const u of this.sorted) {
+      const x=u.x,y=u.y
+      if(x< -20||x>560||y<235||y>681)continue
+      const pose=u.flash>.08?6:u.throwTime>.21?4:u.throwTime>0?5:((b.time*9+u.id)|0)%4
+      const z=scale*(.94+(y-305)*.00036)
+      if(u.boost>.1 && units.length<190) {
+        oval(c,x,y,10*z,4*z,'#fff22b',1.4,'#ff9021')
+      }
+      c.drawImage(this.sprites[u.side][pose],x-16*z,y-40*z-32*u.flash,32*z,44*z)
+      if(u.flash>0) {
+        c.fillStyle='#552b28'
+        c.fillRect(x-6*z,y-39*z,12*z,2)
+        c.fillStyle='#89f849'
+        c.fillRect(x-6*z,y-39*z,12*z*u.hp/b.settings.hp,1.4)
+      }
     }
-    for (const {x,y,width,r,name} of plates) {
-      const color = this.theme.teams[r.side].dark
-      at(c,x,y,1,()=>{
-        box(c,-width/2,-14,width,27,12,color,2.6,'#fffceb')
-        path(c,'M-6 12L0 19L6 12',color,2.4,'#fffceb')
-        label(c,name,0,0,17,'white')
-      })
+    // Small, rotating projectiles follow a parabolic arc above the meadow.
+    for(const shot of b.shots.active) {
+      const p=shot.age/shot.duration
+      const arc=4*p*(1-p)*(16+shot.duration*58)
+      const x=shot.x+(shot.tx-shot.x)*p, y=shot.y+(shot.ty-shot.y)*p-arc
+      if(x<0||x>540||y<225||y>660)continue
+      const w=21*scale
+      if(units.length<180)line(c,x,y,x-(shot.tx-shot.x)*.12,y+(1-2*p)*14,3.4,'#fffdf1b0')
+      c.drawImage(this.seeds[shot.side][Math.floor(p*12)%12],x-w/2,y-w/2,w,w)
+    }
+    for(const fx of b.effects.active) {
+      const p=fx.age/fx.ttl
+      if(fx.kind==='fall') {
+        const x=fx.x-direction(fx.side)*p*52*fx.spin
+        const y=fx.y-Math.sin(p*Math.PI)*56*fx.spin-11
+        c.globalAlpha=Math.min(1,(1-p)*3)
+        at(c,x,y,scale,()=>c.drawImage(this.sprites[fx.side][6],-16,-22,32,44),p*8*direction(fx.side))
+        c.globalAlpha=1
+      } else {
+        const r=(1-p)*(fx.kind==='base'?34:12*scale)
+        star(c,fx.x,fx.y,r,'#fffc7e',1.3,.5+p,6)
+        if(units.length<220) {
+          c.fillStyle='#fff'
+          c.fillRect(fx.x-14*p,fx.y-10*p,3,3)
+          c.fillRect(fx.x+16*p,fx.y+8*p,4,4)
+        }
+      }
     }
   }
 
-  draw(battle: Battle, view: View) {
-    const c = this.c
-    c.drawImage(this.background,0,0,540,960)
-    toolbar(c,view.connection,battle.round,view.audio,view.paused)
-    const pulse: Pair<number> = [0,0]
-    for (const h of battle.hits) pulse[h.side] = 1 - (battle.time-h.time)/265
-    scores(c,battle.score,battle.remaining,pulse)
-    flags(c,this.theme,battle.time)
-    c.save()
-    c.beginPath()
-    c.rect(0,338,540,403)
-    c.clip()
-    if(!battle.result) {
-      const sorted = [...battle.riders].sort((a,b) => a.lane-b.lane)
-      for (const r of sorted) this.rider(r,battle.time)
-      for (const hit of battle.hits) hitEffect(c,hit,this.theme,battle.time)
-      this.names(sorted.reverse().sort((a,b) => Number(a.knockedAt !== undefined) - Number(b.knockedAt !== undefined)))
+  private messages(b:Battle) {
+    const c=this.c
+    const placed:{x:number;y:number}[]=[]
+    for(let i=b.notices.length-1;i>=0;i--) {
+      const n=b.notices[i]
+      const p=n.until-b.time
+      if(p<=0)continue
+      const actor=n.follow?.id===n.id?n.follow:undefined
+      const x=n.kill ? (n.side?383:157) : Math.max(60,Math.min(480,actor?.x??n.x))
+      let y=(actor?.y??n.y)-72+p*18
+      while(placed.some(a=>Math.abs(a.x-x)<111&&Math.abs(a.y-y)<27)) y-=29
+      if(y<(b.banner && b.time<b.banner.until?300:258))continue
+      placed.push({x,y})
+      c.globalAlpha=Math.min(1,p*4)
+      const chars=Array.from(n.text)
+      const text=chars.length<=7?n.text:chars.slice(0,3).join('')+'…'+chars.slice(-3).join('')
+      at(c,x,y,1,()=>{
+        box(c,-54,-12,108,24,11,this.theme.teams[n.side].dark,2.3,paper)
+        label(c,text,0,0,14,paper)
+        if(n.highlight)star(c,-51,-10,8,'#fff343',1.5,.2,5)
+      })
+      c.globalAlpha=1
     }
+    if(b.banner && b.time<b.banner.until) {
+      const t=this.theme.teams[b.banner.side]
+      label(c,t.command+'軍 '+b.banner.text,270,266,26,t.color,9,ink,display)
+      label(c,t.command+'軍 '+b.banner.text,270,266,26,t.color,5,paper,display)
+    }
+  }
+
+  draw(game:Game,v:View) {
+    const c=this.c, b=game.battle
+    // Broadcast inset leaves space on the right and bottom for TikTok chrome.
+    c.save()
+    if(this.broadcast) {
+      c.drawImage(this.broadcast,0,0,540,960)
+      c.translate(9,32)
+      c.scale(.89,.89)
+    }
+    c.drawImage(this.bg,0,0,540,960)
+    toolbar(c,v.connection,game,v.audio,v.paused,v.fps)
+    cards(c,this.theme,game)
+    c.save()
+    if(game.live)c.translate(0,100)
+    c.beginPath()
+    c.rect(0,238,540,411)
+    c.clip()
+    front(c,b)
+    for(const side of SIDES) {
+      const shake=Math.sin(b.time*80)*b.baseFlash[side]*24
+      pennant(c,side,this.theme,b.time)
+      c.drawImage(this.houses[side],FIELD.home[side]-50+shake,FIELD.mid-122,100,147)
+    }
+    this.army(b)
+    if(!game.round.result)this.messages(b)
+    if(v.paused||game.round.result)overlay(c,v.paused,game,this.theme)
     c.restore()
-    for(const side of SIDES) teamButton(c,this.theme,side,view.pressed[side]>battle.time)
-    if (view.paused || battle.result) overlay(c,view.paused,battle.winner,this.theme,(RESULT_MS-battle.intermission)/1000)
+    if(game.load) {
+      box(c,0,665,540,126,0,paper)
+      label(c,'兵力固定テスト',270,687,25,ink,0,ink,display)
+      box(c,38,715,464,62,18,'#ffdb39',3.5)
+      label(c,'通常の試合に戻る',270,746,28,ink,0,ink,display)
+    }
+    for(const s of SIDES) if(v.pressed[s]>game.now)teamButton(c,this.theme,s,true)
+    if(!this.rank || game.now>=this.nextRank || game.round.result!==this.prevResult) {
+      this.rank ??= surface(540,170,()=>{})
+      const ctx=this.rank.getContext('2d')!
+      ctx.clearRect(0,0,540,170)
+      at(ctx,0,-790,1,()=>leaderboard(ctx,this.theme,game,this.avatars.get))
+      this.nextRank=game.now+240
+      this.prevResult=game.round.result
+    }
+    c.drawImage(this.rank,0,790,540,170)
+    c.restore()
   }
 }
